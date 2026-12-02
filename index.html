@@ -36,7 +36,6 @@
   .msg { min-height:22px; color:var(--red); font-size:12px }
   .success { color:var(--green)!important }
   .fine { margin-top:22px; color:#656d79; font:11px/1.6 Arial,sans-serif; text-align:center }
-  .exit { position:fixed; right:14px; bottom:12px; z-index:10; background:#171a21; border-color:#505866; color:#c6ccd6; font:12px Arial,sans-serif; padding:9px 12px }
   .hidden { display:none!important }
   @media(max-width:520px) { .wrap{padding:12px}.panel{padding:20px 16px}.top{font-size:10px}.terminal{font-size:11px;min-height:160px}.entry{flex-direction:column}.entry button{width:100%} }
 </style>
@@ -63,10 +62,8 @@
       </form>
       <div class="msg" id="message"></div>
     </section>
-    <div class="fine">ДЕМОНСТРАЦИОННАЯ ИМИТАЦИЯ · Никакие данные устройства не считываются и не блокируются.</div>
   </section>
 </main>
-<button class="exit" id="exitBtn" type="button">Выйти из демо</button>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -78,7 +75,7 @@
     '[WARN] Обнаружена подозрительная активность',
     '[SCAN] Проверка целостности интерфейса...',
     '[OK] Диагностика завершена',
-    '[LOCK] Включён демонстрационный экран блокировки'
+    '[LOCK] Активирован экран блокировки'
   ];
   let progress = 0, index = 0;
   const timer = setInterval(() => {
@@ -99,7 +96,7 @@
     e.preventDefault();
     const msg = $('message');
     if ($('password').value === '1488') {
-      msg.textContent = 'ДОСТУП ВОССТАНОВЛЕН. Это была демонстрация.';
+      msg.textContent = 'ДОСТУП ВОССТАНОВЛЕН.';
       msg.className = 'msg success';
       $('password').disabled = true;
       $('unlockForm').querySelector('button').disabled = true;
@@ -109,10 +106,6 @@
       msg.className = 'msg';
       $('password').value = ''; $('password').focus();
     }
-  });
-  $('exitBtn').addEventListener('click', () => {
-    clearInterval(timer);
-    document.body.innerHTML = '<main class="wrap"><section class="panel" style="text-align:center"><h1 style="color:#75ff9a">ДЕМО ЗАВЕРШЕНО</h1><p class="sub">Это была безопасная имитация. Устройство не блокировалось.</p><button onclick="location.reload()">Запустить снова</button></section></main>';
   });
 })();
 </script>
