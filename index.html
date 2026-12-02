@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090c">
+<title>System Security</title>
+<style>
+  :root { color-scheme: dark; --red:#ff334d; --muted:#8b929f; --green:#75ff9a; }
+  * { box-sizing:border-box }
+  html,body { margin:0; min-height:100%; background:#08090c; color:#e9edf4; font-family:Consolas,Monaco,"Courier New",monospace }
+  body { min-height:100svh; overflow:hidden; }
+  .noise { position:fixed; inset:0; pointer-events:none; opacity:.12; z-index:5;
+    background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.035) 4px); }
+  .glow { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at center,rgba(130,0,20,.16),transparent 65%) }
+  .wrap { min-height:100svh; display:grid; place-items:center; padding:22px; }
+  .panel { width:min(760px,100%); border:1px solid #343943; background:rgba(12,14,19,.96); box-shadow:0 0 50px #000,0 0 35px #8e001b22; padding:clamp(20px,4vw,38px); position:relative }
+  .top { display:flex; justify-content:space-between; gap:12px; align-items:center; border-bottom:1px solid #292e37; padding-bottom:16px; color:var(--muted); font-size:12px; letter-spacing:.12em }
+  .dot { display:inline-block; width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:8px;box-shadow:0 0 12px var(--red) }
+  h1 { font-size:clamp(25px,5vw,43px); margin:28px 0 10px; letter-spacing:.04em; color:var(--red); text-shadow:0 0 20px #ff334d55 }
+  .sub { color:#aeb5c1; line-height:1.6; font-size:14px }
+  .terminal { margin:25px 0; min-height:175px; padding:16px; border:1px solid #292e37; background:#050609; color:var(--green); font-size:13px; line-height:1.7; overflow:hidden }
+  .line { white-space:pre-wrap; overflow-wrap:anywhere }
+  .progress { height:7px; background:#252a33; margin-top:17px; overflow:hidden }
+  .bar { width:0;height:100%;background:var(--red);box-shadow:0 0 14px var(--red);transition:width .25s }
+  .status { display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:8px }
+  .lock { display:none; text-align:center; padding:12px 0 4px }
+  .lock-icon { font-size:55px; color:var(--red); text-shadow:0 0 25px #ff334d77 }
+  .lock h2 { font-size:clamp(25px,5vw,40px); color:var(--red); margin:12px 0 }
+  .lock p { color:#aeb5c1; font-size:14px; line-height:1.6 }
+  .entry { display:flex; gap:9px; max-width:440px; margin:25px auto 10px }
+  input { min-width:0; flex:1; padding:14px; border:1px solid #4b525f; background:#080a0f; color:white; font:inherit; outline:none; border-radius:3px }
+  input:focus { border-color:var(--red); box-shadow:0 0 0 2px #ff334d22 }
+  button { border:1px solid var(--red); background:#a90020; color:white; padding:13px 18px; font:inherit; cursor:pointer; border-radius:3px }
+  button:hover { background:#d0002a }
+  .msg { min-height:22px; color:var(--red); font-size:12px }
+  .success { color:var(--green)!important }
+  .fine { margin-top:22px; color:#656d79; font:11px/1.6 Arial,sans-serif; text-align:center }
+  .exit { position:fixed; right:14px; bottom:12px; z-index:10; background:#171a21; border-color:#505866; color:#c6ccd6; font:12px Arial,sans-serif; padding:9px 12px }
+  .hidden { display:none!important }
+  @media(max-width:520px) { .wrap{padding:12px}.panel{padding:20px 16px}.top{font-size:10px}.terminal{font-size:11px;min-height:160px}.entry{flex-direction:column}.entry button{width:100%} }
+</style>
+</head>
+<body>
+<div class="glow"></div><div class="noise"></div>
+<main class="wrap">
+  <section class="panel" aria-live="polite">
+    <div class="top"><span><i class="dot"></i>SECURITY CONSOLE</span><span id="clock">--:--:--</span></div>
+    <section id="scan">
+      <h1>UNAUTHORIZED ACCESS</h1>
+      <div class="sub">Обнаружена подозрительная активность. Выполняется диагностическая проверка системы...</div>
+      <div class="terminal" id="terminal"><div class="line">[BOOT] Инициализация консоли...</div></div>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <div class="status"><span id="stage">Инициализация</span><span id="percent">0%</span></div>
+    </section>
+    <section class="lock" id="lock">
+      <div class="lock-icon">⛨</div>
+      <h2>УСТРОЙСТВО ЗАБЛОКИРОВАНО</h2>
+      <p>Доступ временно ограничен системой безопасности.<br>Для продолжения введите код разблокировки.</p>
+      <form class="entry" id="unlockForm">
+        <input id="password" type="password" placeholder="Код доступа" autocomplete="off" inputmode="numeric" aria-label="Код доступа">
+        <button type="submit">РАЗБЛОКИРОВАТЬ</button>
+      </form>
+      <div class="msg" id="message"></div>
+    </section>
+    <div class="fine">ДЕМОНСТРАЦИОННАЯ ИМИТАЦИЯ · Никакие данные устройства не считываются и не блокируются.</div>
+  </section>
+</main>
+<button class="exit" id="exitBtn" type="button">Выйти из демо</button>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const terminal = $('terminal'), bar = $('bar'), percent = $('percent'), stage = $('stage');
+  const lines = [
+    '[OK] Проверка сетевого интерфейса...',
+    '[OK] Анализ виртуальных системных процессов...',
+    '[SCAN] Проверка доступных модулей...',
+    '[WARN] Обнаружена подозрительная активность',
+    '[SCAN] Проверка целостности интерфейса...',
+    '[OK] Диагностика завершена',
+    '[LOCK] Включён демонстрационный экран блокировки'
+  ];
+  let progress = 0, index = 0;
+  const timer = setInterval(() => {
+    progress = Math.min(100, progress + 14 + Math.floor(Math.random()*8));
+    bar.style.width = progress + '%'; percent.textContent = progress + '%';
+    stage.textContent = progress < 35 ? 'Сканирование' : progress < 75 ? 'Проверка безопасности' : 'Завершение';
+    if (index < lines.length) {
+      const row = document.createElement('div'); row.className='line'; row.textContent=lines[index++];
+      terminal.appendChild(row); terminal.scrollTop=terminal.scrollHeight;
+    }
+    if (progress >= 100) {
+      clearInterval(timer); setTimeout(() => { $('scan').classList.add('hidden'); $('lock').style.display='block'; $('password').focus(); }, 650);
+    }
+  }, 650);
+  function clock(){ $('clock').textContent = new Date().toLocaleTimeString('ru-RU'); }
+  clock(); setInterval(clock,1000);
+  $('unlockForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const msg = $('message');
+    if ($('password').value === '1488') {
+      msg.textContent = 'ДОСТУП ВОССТАНОВЛЕН. Это была демонстрация.';
+      msg.className = 'msg success';
+      $('password').disabled = true;
+      $('unlockForm').querySelector('button').disabled = true;
+      $('unlockForm').querySelector('button').textContent = 'ГОТОВО';
+    } else {
+      msg.textContent = 'Неверный код. Попробуйте ещё раз.';
+      msg.className = 'msg';
+      $('password').value = ''; $('password').focus();
+    }
+  });
+  $('exitBtn').addEventListener('click', () => {
+    clearInterval(timer);
+    document.body.innerHTML = '<main class="wrap"><section class="panel" style="text-align:center"><h1 style="color:#75ff9a">ДЕМО ЗАВЕРШЕНО</h1><p class="sub">Это была безопасная имитация. Устройство не блокировалось.</p><button onclick="location.reload()">Запустить снова</button></section></main>';
+  });
+})();
+</script>
+</body>
+</html>
