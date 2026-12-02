@@ -37,6 +37,47 @@
   .success { color:var(--green)!important }
   .fine { margin-top:22px; color:#656d79; font:11px/1.6 Arial,sans-serif; text-align:center }
   .hidden { display:none!important }
+  .panel { animation: panelIn .8s cubic-bezier(.2,.8,.2,1) both; }
+  .dot { animation: pulse 1.4s infinite; }
+  h1 { animation: titleFlicker 3.2s infinite; }
+  .terminal { box-shadow:inset 0 0 24px #00ff9a0b; }
+  .line { animation: lineIn .28s ease-out both; }
+  .bar { position:relative; }
+  .bar::after { content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff88,transparent);animation:scanShine 1.2s linear infinite; }
+  .lock-icon { display:inline-block;animation:float 2.2s ease-in-out infinite; }
+  button { transition:transform .18s,filter .18s,background .18s; }
+  button:hover { transform:translateY(-2px) scale(1.02);filter:brightness(1.2); }
+  input:focus { animation:inputGlow 1.4s infinite alternate; }
+  .shake { animation:shake .35s ease; }
+  .win-overlay { position:fixed;inset:0;z-index:20;display:none;place-items:center;padding:18px;background:#020308d9;backdrop-filter:blur(9px); }
+  .win-overlay.show { display:grid;animation:fadeIn .35s ease both; }
+  .win-card { position:relative;width:min(470px,100%);padding:30px 24px;text-align:center;border:1px solid #75ff9a88;border-radius:16px;background:linear-gradient(145deg,#111b19,#090d12 65%);box-shadow:0 0 70px #35ff8a30;overflow:hidden;animation:winPop .55s cubic-bezier(.15,1.4,.4,1) both; }
+  .win-card::before { content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent,#75ff9a16,transparent 30%);animation:spin 9s linear infinite;pointer-events:none; }
+  .win-card > * { position:relative; }
+  .win-close { position:absolute;right:12px;top:10px;border:0;background:transparent;color:#aeb5c1;font-size:23px;padding:4px 10px; }
+  .trophy { font-size:62px;filter:drop-shadow(0 0 18px #ffd65a88);animation:bounce 1.4s ease-in-out infinite; }
+  .win-card h2 { color:var(--green);font-size:clamp(25px,6vw,34px);margin:10px 0; }
+  .win-card p { color:#c4cbd5;line-height:1.6;font-size:14px; }
+  .rice { font-size:68px;display:inline-block;margin:8px 0;animation:riceWiggle 2.4s ease-in-out infinite; }
+  .prize-btn { display:block;width:100%;margin-top:16px;border-color:#75ff9a;background:#12643a;color:white; }
+  .prize-btn:hover { background:#18894d; }
+  .prize-result { min-height:24px;color:var(--green)!important;font-weight:bold; }
+  .confetti { position:fixed;z-index:30;top:-14px;width:8px;height:13px;pointer-events:none;animation:confettiFall var(--dur) linear forwards; }
+  @keyframes panelIn { from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none} }
+  @keyframes pulse { 50%{opacity:.35;box-shadow:0 0 3px var(--red)} }
+  @keyframes titleFlicker { 0%,94%,100%{opacity:1}95%{opacity:.55}97%{opacity:.85} }
+  @keyframes lineIn { from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:none} }
+  @keyframes scanShine { from{transform:translateX(-100%)}to{transform:translateX(100%)} }
+  @keyframes float { 50%{transform:translateY(-8px) rotate(4deg)} }
+  @keyframes inputGlow { to{box-shadow:0 0 13px #ff334d55} }
+  @keyframes shake { 20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)} }
+  @keyframes fadeIn { from{opacity:0}to{opacity:1} }
+  @keyframes winPop { from{opacity:0;transform:scale(.72) translateY(25px)}to{opacity:1;transform:scale(1) translateY(0)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes bounce { 50%{transform:translateY(-9px) rotate(-5deg)} }
+  @keyframes riceWiggle { 0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg) scale(1.08)} }
+  @keyframes confettiFall { to{transform:translate3d(var(--drift),110vh,0) rotate(760deg);opacity:.85} }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important} }
   @media(max-width:520px) { .wrap{padding:12px}.panel{padding:20px 16px}.top{font-size:10px}.terminal{font-size:11px;min-height:160px}.entry{flex-direction:column}.entry button{width:100%} }
 </style>
 </head>
@@ -64,6 +105,18 @@
     </section>
   </section>
 </main>
+<div class="win-overlay" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <section class="win-card">
+    <button class="win-close" id="winClose" type="button" aria-label="Закрыть">×</button>
+    <div class="trophy">🏆</div>
+    <h2 id="winTitle">ПОБЕДА!</h2>
+    <p>Вы успешно прошли испытание и получаете заслуженную награду.</p>
+    <div class="rice" aria-hidden="true">🍚</div>
+    <p><strong>Ваш выигрыш — одна чашка риса!</strong></p>
+    <button class="prize-btn" id="claimPrize" type="button">ЗАБРАТЬ ПРИЗ</button>
+    <p class="prize-result" id="prizeResult" aria-live="polite"></p>
+  </section>
+</div>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -101,11 +154,42 @@
       $('password').disabled = true;
       $('unlockForm').querySelector('button').disabled = true;
       $('unlockForm').querySelector('button').textContent = 'ГОТОВО';
+      $('lock').classList.add('hidden');
+      $('winOverlay').classList.add('show');
+      launchConfetti();
     } else {
       msg.textContent = 'Неверный код. Попробуйте ещё раз.';
       msg.className = 'msg';
+      $('unlockForm').classList.remove('shake');
+      void $('unlockForm').offsetWidth;
+      $('unlockForm').classList.add('shake');
       $('password').value = ''; $('password').focus();
     }
+  });
+  function launchConfetti() {
+    const symbols = ['✦','●','◆','★'];
+    for (let i=0;i<95;i++) {
+      const piece=document.createElement('i');
+      piece.className='confetti';
+      piece.textContent=symbols[Math.floor(Math.random()*symbols.length)];
+      piece.style.left=Math.random()*100+'vw';
+      piece.style.color=['#75ff9a','#ffd65a','#ff6680','#78c7ff','#ffffff'][Math.floor(Math.random()*5)];
+      piece.style.setProperty('--dur',(2.4+Math.random()*2.8)+'s');
+      piece.style.setProperty('--drift',(Math.random()*240-120)+'px');
+      piece.style.animationDelay=(Math.random()*.8)+'s';
+      document.body.appendChild(piece);
+      setTimeout(()=>piece.remove(),6000);
+    }
+  }
+  $('claimPrize').addEventListener('click', () => {
+    $('prizeResult').textContent = '🍚 Поздравляем! Чашка риса теперь ваша. Берегите свой трофей!';
+    $('claimPrize').textContent = 'ПРИЗ ПОЛУЧЕН ✓';
+    $('claimPrize').disabled = true;
+    launchConfetti();
+  });
+  $('winClose').addEventListener('click', () => $('winOverlay').classList.remove('show'));
+  $('winOverlay').addEventListener('click', e => {
+    if (e.target === $('winOverlay')) $('winOverlay').classList.remove('show');
   });
 })();
 </script>
